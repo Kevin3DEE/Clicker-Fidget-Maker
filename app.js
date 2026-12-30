@@ -18,7 +18,7 @@ try {
 /* ---------- state ---------- */
 const BASE = {
   style: 'split', size: 48, margin: 2, bridge: 1.5, bodyH: 13, btnH: 8, edge: 1, relief: 'stepped', reliefH: .6, bg: 'auto', tol: 28, smooth: 3, colors: 4, shape: 'follow',
-  v: 3, make: 'clicker', thick: null, font: 'rubik', letter: null, count: 1, layout: 'row', pitch: 0, angle: 0, x: 0, y: 0, auto: true, fit: .1, rot: [0, 0, 0], cut: .65, deep: 18, tex: 'none', texSize: 6, texDepth: .8, ring: false, magnet: false, magD: 6, magT: 2, magN: 2, magLayout: 'auto', magPitch: null, magFit: .3, ringAngle: 90, opener: false, openAngle: null, openW: 22.5, openD: 22, openH: 2.4, openLip: 1,
+  v: 3, make: 'clicker', thick: null, font: 'rubik', letter: null, count: 1, layout: 'row', pitch: 0, angle: 0, x: 0, y: 0, bx: null, by: null, auto: true, fit: .1, rot: [0, 0, 0], cut: .65, deep: 18, tex: 'none', texSize: 6, texDepth: .8, ring: false, magnet: false, magD: 6, magT: 2, magN: 2, magLayout: 'auto', magPitch: null, magFit: .3, ringAngle: 90, opener: false, openAngle: null, openW: 22.5, openD: 22, openH: 2.4, openLip: 1,
   cBody: '#1f50e6', cBtn: '#fff6e0', cShaft: '#1b1a17', art: {}, role: 'whole', bodyShape: 'match', show: null, rimH: null, lift: 0, btnShape: 'match', btnW: 26, seat: 'in', proud: 5, rim: 2, slack: .4
 };
 let p = structuredClone(BASE), source = null, raw = null, img = null, origin = null, res = null, past = [], future = [], clicks = 0;
@@ -33,6 +33,7 @@ const isWords = () => origin?.demo === 'text', flat = () => source?.kind === 'fl
 const R = (k, l, min, max, step, o = {}) => ({ t: 'range', k, l, min, max, step, u: 'mm', x: 1, ...o }), S = (k, l, opts, o = {}) => ({ t: 'seg', k, l, opts, ...o });
 const slotNote = () => { const m = res?.mouth; return !m ? '' : (m.width < p.openW ? ` It’s ${m.width} mm wide here, the most that fits this side.` : '') + (m.trimmed ? ' The rounded bottom was cut flat to make room for it.' : '') + (m.reaches ? '' : ' This side is wide and flat, so the can’s rim may get in the way. A narrower or rounder side works better.'); };
 const plain = () => isPlain(p), slotted = () => p.opener && (plain() || p.style !== 'plunger');
+const movable = () => !plain() && p.style === 'split' && p.btnShape !== 'match' && !cap(), ownSpot = () => movable() && p.bx != null;
 const cap = () => !plain() && solid() && p.role === 'button', inside = () => !plain() && p.style === 'split' && p.seat === 'in', yes = [[false, 'Off'], [true, 'On']];
 const KINDS = [['clicker', 'Clicker'], ['opener', 'Can opener'], ['ring', 'Keychain'], ['magnet', 'Magnet']], has = k => k === 'clicker' ? !plain() : !!p[k]; let kindNote = '';
 const magnetic = () => p.magnet && (plain() || p.style !== 'plunger');
@@ -64,10 +65,15 @@ const UI = [
     S('seat', 'Where the button sits', [['top', 'On top'], ['in', 'Inside the body']], { when: () => p.style === 'split' && !cap(), note: () => p.seat === 'in' ? 'A rim around the button hides the switch.' : 'You can see the switch in the gap.' }),
     R('cut', 'Where it splits', .1, 1, .005, { u: '%', x: 100, when: () => solid() && !cap() })], () => !plain(), 'button'],
   ['', [
-    S('btnShape', 'Button shape', [['match', 'Match body'], ['square', 'Square'], ['round', 'Rounded'], ['circle', 'Circle']], { when: () => p.style === 'split' && !cap(), note: () => p.btnShape === 'match' ? '' : flat() ? 'The body keeps its outline and the picture runs across both.' : p.seat === 'in' ? 'The body keeps its shape around the button.' : 'The top slice is trimmed to this shape.' }),
+    S('btnShape', 'Button shape', [['match', 'Match body'], ['square', 'Square'], ['round', 'Rounded'], ['circle', 'Circle']], { when: () => p.style === 'split' && !cap(), note: () => p.btnShape === 'match' ? 'The button fills the whole top, so there’s nowhere to move it. Pick another shape to place it yourself.' : flat() ? 'The body keeps its outline and the picture runs across both.' : p.seat === 'in' ? 'The body keeps its shape around the button.' : 'The top slice is trimmed to this shape.' }),
     R('btnW', 'Button width', 19, 70, .5, { when: () => p.style === 'split' && p.btnShape !== 'match' }),
     R('proud', 'How far it sticks out', -3, 8, .5, { when: () => inside() && !cap() }),
     R('show', 'How far it sticks out', -3, 40, .5, { when: () => cap(), note: 'The rest of the model sits down inside the rim.' })], () => !plain(), 'button'],
+  ['Where the button goes', [
+    { t: 'btn', l: 'Centre the button', id: 'midbtn' },
+    { t: 'btn', l: 'Drag it in the preview', id: 'grab' },
+    R('bx', 'Left or right', -40, 40, .5, { note: () => 'Minus is left, plus is right.' }),
+    R('by', 'Forward or back', -40, 40, .5, { note: () => 'Minus is forward, plus is back.' + (movable() && Math.hypot(p.x - (p.bx ?? p.x), p.y - (p.by ?? p.y)) > .3 ? ' The switch sits a little to one side, because it doesn’t fit right under the middle.' : ' The switch moves with it.') })], () => movable(), 'button'],
   ['Rim around it', [
     R('rimH', 'Rim height', 5, 60, .5, { when: inside, note: () => solid() && !cap() ? 'It can’t go higher than your model’s own wall.' : 'The button stays put, so a higher rim leaves less of it showing.' }),
     R('rim', 'Rim thickness', 1.2, 5, .2, { when: inside }),
@@ -82,7 +88,8 @@ const UI = [
     R('lift', 'Move switch up or down', -40, 40, .5, { when: () => p.style !== 'plunger', note: () => 'Minus is down, plus is up. ' + (res?.post > .3 ? 'The button’s post gets longer to reach the switch.' : cap() ? 'A deeper body gives it more room to move.' : flat() ? 'A deeper body or button gives it more room to move.' : '') }),
     R('deep', 'Move switch up or down', 17, 60, .5, { when: () => p.style === 'plunger', note: 'Measured from the bottom.' }),
     R('angle', 'Turn the switch', 0, 90, 5, { u: '°' }),
-    { t: 'btn', l: 'Centre it for me', id: 'centre', when: () => !p.auto }], () => !plain(), 'switch'],
+    { t: 'btn', l: 'Centre the switch', id: 'midsw' },
+    { t: 'btn', l: 'Find the best spot', id: 'centre', when: () => !p.auto || ownSpot() }], () => !plain(), 'switch'],
   ['Fit', [
     R('fit', 'Looseness of the fit', 0, .4, .05)], () => !plain(), 'switch'],
   ['', [
@@ -125,7 +132,7 @@ const TIPS = {
   style: 'Which part you press, and where the switch goes.', seat: 'On top leaves a gap where the switch shows. Inside hides it behind a rim.', btnShape: 'The outline of the part you press.', btnW: 'How wide the button is, side to side.',
   proud: 'How much of the button shows above the rim.', show: 'How much of your model shows above the rim.', rimH: 'How tall the wall around the button is. Lower shows more of the button, higher hides more.', rim: 'How thick the wall around the button is. Thicker is stronger.', slack: 'The space between button and rim. Raise it if the button rubs, lower it if it wobbles.',
   count: 'How many switches the clicker holds. It grows to fit them.', cut: 'How far up the model the body ends and the button begins.', x: 'Slides the switch sideways inside the body.', y: 'Slides the switch towards you or away from you.', lift: 'Raises or lowers the switch inside the model.', deep: 'How high the top of the switch sits inside the body.',
-  angle: 'Rotates the switch and its socket.', centre: 'Puts the switch back in the roomiest spot.', relief: 'How the picture’s colours stand on the surface.', colors: 'How many colours the picture is reduced to. Fewer is easier to print.', reliefH: 'How thick each colour is. Use a multiple of your printer’s layer height.',
+  angle: 'Rotates the switch and its socket.', centre: 'Puts the switch back in the roomiest spot.', midsw: 'Puts the switch in the middle of the clicker.', midbtn: 'Puts the button in the middle of the clicker.', grab: 'Then drag the button to where you want it. Press this again when you’re done.', bx: 'Slides the button sideways. The switch goes with it.', by: 'Slides the button towards you or away from you. The switch goes with it.', relief: 'How the picture’s colours stand on the surface.', colors: 'How many colours the picture is reduced to. Fewer is easier to print.', reliefH: 'How thick each colour is. Use a multiple of your printer’s layer height.',
   tex: 'A raised pattern around the outside walls. The top and the button’s moving gap stay smooth.', texSize: 'How big each repeat is. Smaller packs in more detail.', texDepth: 'How far the pattern stands out. It adds this much to each side of the clicker.',
 openAngle: 'Which side the slot opens on. 0° is the right side, 270° is the front.', openW: 'How wide the slot is. It needs to be wider than the pull tab.', openD: 'How far the slot goes in under the clicker.', openH: 'The gap the pull tab slides into.', openLip: 'The thin part that goes under the tab. Thinner slips in more easily, thicker is stronger.',
   magSize: 'Pick the size printed on your magnets’ packet.', magD: 'How wide each round magnet is.', magT: 'How thick each magnet is. The base gets thicker to hold it.', magN: 'How many magnets go underneath. More magnets hold harder.', magLayout: 'How the magnets are lined up. Best fit spreads them as wide as your shape allows.', magPitch: 'How far apart the magnets are. Wider stops it from spinning or tipping.', magFit: 'Extra width in each pocket. Raise it if magnets won’t go in, lower it if they fall out.',
@@ -151,7 +158,7 @@ const TABS = [
   ['print', 'Print', 'Save the files for your slicer.', 'M12 3v11M7.500 10L12 14.500 16.500 10M4 16v4h16v-4']];
 let tab = 'start'; const open = () => TABS.filter(t => !t[4] || t[4]());
 $('rail').innerHTML = TABS.map(t => `<button role="tab" id="tab-${t[0]}" data-tab="${t[0]}" aria-controls="panel">${svg(t[3])}<span>${t[1]}</span></button>`).join('');
-function goTab(t) { tab = t; hideTip(); paint(); $('panel').scrollTop = 0; $('tab-' + t).scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+let sliding = false; function goTab(t) { tab = t; sliding = false; hideTip(); paint(); $('panel').scrollTop = 0; $('tab-' + t).scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 $('rail').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) goTab(b.dataset.tab); };
 $('next').onclick = () => { const o = open(); goTab(o[o.findIndex(t => t[0] === tab) + 1][0]); };
 // little pictures for the choices that are easier to see than to read
@@ -221,6 +228,7 @@ function paint() {
   if (!plain() && p.style === 'plunger') sw.push(['cShaft', 'Shaft', p.cShaft]);
   if (flat() && p.relief !== 'none') source.regions.forEach((r, i) => sw.push(['art' + i, 'Top ' + (i + 1), p.art[i] || r.color]));
   document.querySelectorAll('[data-scheme]').forEach(b => { const s = SCHEMES[b.dataset.scheme]; b.setAttribute('aria-pressed', s[1] === p.cBody && s[2] === p.cBtn); });
+  if (!movable()) sliding = false; $('c-grab').setAttribute('aria-pressed', sliding); $('c-grab').textContent = sliding ? 'Drag the button, then press here when done' : 'Drag it in the preview'; document.getElementById('cv').classList.toggle('grab', sliding);
   const box = $('sw'), key = sw.map(s => s[0] + s[1]).join();
   if (box.dataset.key !== key) { box.dataset.key = key; box.innerHTML = sw.map(s => `<label>` + `<input type="color" id="k-${s[0]}">${s[1]}</label>`).join(''); }
   sw.forEach(s => { $('k-' + s[0]).value = s[2]; });
@@ -233,9 +241,9 @@ const wrapOf = () => inside() && p.btnShape === 'match' ? p.rim + p.slack : 0;
 const spanOf = src => { if (!src.span) { const lo = [1e9, 1e9], hi = [-1e9, -1e9]; for (const q of src.outline) for (const v of q) for (const a of [0, 1]) { lo[a] = Math.min(lo[a], v[a]); hi[a] = Math.max(hi[a], v[a]); } src.span = Math.max(hi[0] - lo[0], hi[1] - lo[1]); } return src.span; };
 const linked = () => !solid() || cap();
 const near = v => Math.round(v * 100) / 100;
-const shown = k => k === 'rimH' ? p.rimH ?? near(res?.rim?.h ?? 10) : (k === 'proud' || k === 'show') && res?.rim && p.rimH !== null && linked() ? near(res.rim.sticks) : k === 'show' ? p.show ?? res?.shows?.show ?? 0 : k === 'letter' ? p.letter ?? letterNow() : k === 'pitch' ? Math.max(p.pitch, minPitch(p)) : k === 'openAngle' ? p.openAngle ?? res?.mouth?.angle ?? 270 : k === 'magPitch' ? Math.max(p.magPitch ?? near(res?.magPitch || 0), Math.ceil((p.magD + p.magFit + 1.2) * 2) / 2) : k === 'thick' ? p.thick ?? res?.thick?.h ?? 4 : k === 'bodyH' ? Math.max(p.bodyH, Math.ceil(bodyMin(p) * 2) / 2) : p[k];
-const usual = k => k === 'show' || k === 'rimH' || k === 'thick' || k === 'magPitch' || k === 'letter' || k === 'openAngle' ? null : k === 'pitch' ? 0 : k === 'texSize' && ['hearts', 'stars', 'basket'].includes(p.tex) ? 9 : p.def?.[k] ?? STARTERS.find(s => s[0] === origin?.demo)?.[2][k] ?? (k === 'size' && solid() ? 60 : BASE[k]);
-const atDefault = k => origin?.demo === 'text' && k === 'size' ? !p.mySize : origin?.demo === 'text' && k === 'margin' ? !p.myMargin : k === 'x' || k === 'y' ? p.auto : k === 'proud' ? (p.rimH === null || !linked()) && p.proud === usual('proud') : k === 'show' ? p.rimH === null && p.show === null : k === 'letter' || k === 'openAngle' || k === 'rimH' || k === 'thick' || k === 'magPitch' ? p[k] === null : k === 'pitch' ? !p.pitch : Math.abs(p[k] - usual(k)) < 1e-6;
+const shown = k => k === 'rimH' ? p.rimH ?? near(res?.rim?.h ?? 10) : (k === 'proud' || k === 'show') && res?.rim && p.rimH !== null && linked() ? near(res.rim.sticks) : k === 'show' ? p.show ?? res?.shows?.show ?? 0 : k === 'letter' ? p.letter ?? letterNow() : k === 'bx' ? p.bx ?? p.x : k === 'by' ? p.by ?? p.y : k === 'pitch' ? Math.max(p.pitch, minPitch(p)) : k === 'openAngle' ? p.openAngle ?? res?.mouth?.angle ?? 270 : k === 'magPitch' ? Math.max(p.magPitch ?? near(res?.magPitch || 0), Math.ceil((p.magD + p.magFit + 1.2) * 2) / 2) : k === 'thick' ? p.thick ?? res?.thick?.h ?? 4 : k === 'bodyH' ? Math.max(p.bodyH, Math.ceil(bodyMin(p) * 2) / 2) : p[k];
+const usual = k => k === 'bx' || k === 'by' || k === 'show' || k === 'rimH' || k === 'thick' || k === 'magPitch' || k === 'letter' || k === 'openAngle' ? null : k === 'pitch' ? 0 : k === 'texSize' && ['hearts', 'stars', 'basket'].includes(p.tex) ? 9 : p.def?.[k] ?? STARTERS.find(s => s[0] === origin?.demo)?.[2][k] ?? (k === 'size' && solid() ? 60 : BASE[k]);
+const atDefault = k => origin?.demo === 'text' && k === 'size' ? !p.mySize : origin?.demo === 'text' && k === 'margin' ? !p.myMargin : k === 'bx' || k === 'by' ? p.bx == null : k === 'x' || k === 'y' ? p.auto : k === 'proud' ? (p.rimH === null || !linked()) && p.proud === usual('proud') : k === 'show' ? p.rimH === null && p.show === null : k === 'letter' || k === 'openAngle' || k === 'rimH' || k === 'thick' || k === 'magPitch' ? p[k] === null : k === 'pitch' ? !p.pitch : Math.abs(p[k] - usual(k)) < 1e-6;
 function resetOne(k) {
   delete $('n-' + k).dataset.typing; $('h-' + k).textContent = '';
   if (k === 'x' || k === 'y') { const at = engine.fit(source, p, false), other = k === 'x' ? 'y' : 'x'; p[k] = at[k]; if (Math.abs(p[other] - at[other]) < .05) p.auto = true; paint(); schedule(0); remember(); }
@@ -267,7 +275,10 @@ function kind(k) {
   if (!v && KINDS.filter(o => has(o[0])).length === 1) { kindNote = 'Turn on something else first, then you can turn this off.'; return paint(); }
   k === 'clicker' ? set('make', v ? 'clicker' : 'plain') : set(k, v);
 }
+// put the middle of the button at [x, y], or let it follow the switch again
+function moveBtn(at) { const lim = v => Math.max(-40, Math.min(40, Math.round(v * 2) / 2)); [p.bx, p.by] = at ? at.map(lim) : [null, null]; p.auto = true; need.place = true; paint(); schedule(110); remember(); }
 function set(k, v) {
+  if (k === 'bx' || k === 'by') return moveBtn(v === null ? null : k === 'bx' ? [v, shown('by')] : [shown('bx'), v]);
   if (k === 'magSize') { const [d, t] = v.split('x').map(Number); p.magT = t; return set('magD', d); }
   if (k === 'text' && !v.trim()) { p.text = v; clearTimeout(bTimer); issues([{ text: plain() ? 'Type a word to get started.' : 'Type a word to make your clicker.' }]); return; }
   const isText = origin?.demo === 'text'; if (k === 'size') { p.mySize = true; p.letter = null; } if (k === 'letter') p.mySize = false; if (k === 'margin') p.myMargin = true;
@@ -448,7 +459,13 @@ const hit = e => {
   const h = ray.intersectObjects(root.children, true).find(x => !sliced || plane.distanceToPoint(x.point) >= 0); if (!h) return null;
   let o = h.object; while (o.parent !== root) o = o.parent; const m = movers.find(m => m.o === o); return m && typeof m.key === 'number' ? m.key : null;
 };
-cv.addEventListener('pointerdown', e => { const k = hit(e); if (k === null) return; e.stopImmediatePropagation(); cv.setPointerCapture(e.pointerId); held.set(e.pointerId, k); press(k, true); pop(e); }, true);
+// dragging the button to a new place: it slides on a level plane through the point you took hold of
+let pull = null; const level = (e, z) => { const b = cv.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), cam); const t = (z - ray.ray.origin.z) / ray.ray.direction.z; return t > 0 ? [ray.ray.origin.x + ray.ray.direction.x * t, ray.ray.origin.y + ray.ray.direction.y * t] : null; };
+cv.addEventListener('pointermove', e => { if (!pull) return; const q = level(e, pull.z); if (!q) return; pull.by = [q[0] - pull.from[0], q[1] - pull.from[1]]; for (const m of movers) if (typeof m.key === 'number') { m.o.position.x = m.x0 + pull.by[0]; m.o.position.y = m.y0 + pull.by[1]; } dirty = true; });
+const letGo = () => { if (!pull) return; const d = pull.by; pull = null; if (d) moveBtn([shown('bx') + d[0], shown('by') + d[1]]); };
+addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo);
+cv.addEventListener('pointerdown', e => { const k = hit(e); if (k === null) return; e.stopImmediatePropagation(); cv.setPointerCapture(e.pointerId);
+  if (sliding) { const h = ray.intersectObjects(root.children, true)[0]; pull = { z: h.point.z, from: [h.point.x, h.point.y] }; for (const m of movers) { m.x0 = m.o.position.x; m.y0 = m.o.position.y; } return; } held.set(e.pointerId, k); press(k, true); pop(e); }, true);
 function pop(e) { if (calm) return; const s = document.createElement('div'), b = $('stage').getBoundingClientRect(); s.className = 'pop'; s.style.left = e.clientX - b.left + 'px'; s.style.top = e.clientY - b.top + 'px'; s.innerHTML = '<i></i>'.repeat(8); $('stage').append(s); setTimeout(() => s.remove(), 450); }
 const up = e => { if (held.has(e.pointerId)) { press(held.get(e.pointerId), false); held.delete(e.pointerId); } };
 addEventListener('pointerup', up); addEventListener('pointercancel', up);
@@ -625,7 +642,10 @@ $('ctl').addEventListener('click', e => {
   if (b.dataset.r) resetOne(b.dataset.r);
   if (b.dataset.k) set(b.dataset.k, all.find(c => c.k === b.dataset.k).opts[b.dataset.j][0]);
   if (b.dataset.turn) { const M4 = new THREE.Matrix4(), ax = [[1, 0, 0], [0, 1, 0], [0, 0, 1]][b.dataset.turn], r = p.rot.map(v => v * Math.PI / 180); M4.makeRotationAxis(new THREE.Vector3(...ax), Math.PI / 2).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...r, 'ZYX'))); const u = new THREE.Euler().setFromRotationMatrix(M4, 'ZYX'); need.frame = true; p.auto = true; set('rot', [u.x, u.y, u.z].map(v => Math.round(v * 2 / Math.PI) * 90)); }
-  if (b.id === 'c-centre') { p.auto = true; need.place = true; schedule(); remember(); }
+  if (b.id === 'c-midbtn') moveBtn(engine.middle(source, p));
+  if (b.id === 'c-grab') { sliding = !sliding; paint(); }
+  if (b.id === 'c-midsw') { const [x, y] = engine.middle(source, p); Object.assign(p, { x, y, auto: false }); paint(); schedule(); remember(); }
+  if (b.id === 'c-centre') { p.bx = p.by = null; p.auto = true; need.place = true; schedule(); remember(); }
 });
 $('starters').onclick = e => { const b = e.target.closest('button'); if (!b) return; starter(b.dataset.s); if (b.dataset.s === 'text') goTab('shape'); };
 $('file').onchange = e => { const f = e.target.files[0]; if (f) openFile(f); e.target.value = ''; };

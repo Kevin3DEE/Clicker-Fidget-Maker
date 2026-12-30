@@ -399,13 +399,21 @@ export function makeEngine(M) {
   // where several switches go, measured from the middle of the group
   const each = (p, c) => { const at = spots(p); return at.length === 1 ? c : CrossSection.union(at.map(o => c.translate(o))); };
 
+  // A button with its own shape can sit somewhere other than right over the switch. bx, by is its middle; empty means it follows the switch.
+  const ownSpot = p => shaped(p) && p.bx != null && p.by != null, btnAt = p => ownSpot(p) ? [p.bx, p.by] : [p.x, p.y];
+  // the middle of the part of the body that the button sits in
+  function middle(src, p) {
+    let c; if (src.kind === 'flat') c = flatShape(src, p).hull; else if (asCap(src, p)) c = capShape(src, p).hull; else { const { m, H } = orient(src, p), z = cutOf(H, p); c = (sunk(p) && sunkCore(m, H, z, p)) || solidOnly(m.slice(Math.min(H - .05, z))); }
+    const b = c.isEmpty() ? null : c.bounds(), out = b ? [0, 1].map(a => Math.round((b.min[a] + b.max[a]) * 5) / 10) : [0, 0]; sweep(src.solid ? [src.solid] : []); return out;
+  }
+
   // Finds a place for the switch and the smallest size that holds it.
   function fit(src, p, grow = true, most = 160) {
     if (plain(p)) return { size: p.size, x: 0, y: 0, ok: true };       // no switch to make room for
     p = { ...p }; let fits = false;
     for (let i = 0; i < 40; i++) {
       let body, btn, at;
-      const flat = src.kind === 'flat', place = c => c.rotate(p.angle).translate([p.x, p.y]);
+      const flat = src.kind === 'flat', place = c => c.rotate(p.angle).translate([p.x, p.y]), placeB = c => c.rotate(p.angle).translate(btnAt(p));
       const need = each(p, sq(flat && p.style === 'keycap' && p.lift < 0 ? 21 : 18.6)); let ok;
       if (flat) { const o = flatShape(src, p); body = o.hull; btn = o.outline; }
       else if (asCap(src, p)) { const o = capShape(src, p); body = o.hull; btn = o.sil; }
@@ -420,8 +428,14 @@ export function makeEngine(M) {
       const want = shaped(p) && sunk(p) ? each(p, flat ? face(p).offset(p.rim + p.slack, 'Round', 2, 32) : face(p)) : need;
       const suits = () => p.style === 'plunger'
         ? outside(place(sq(17.8)), body) < .004 && outside(circ(9.6).translate([p.x, p.y]), btn) < .01
+        : ownSpot(p) ? outside(place(need), body) < .004 && outside(place(need), placeB(each(p, face(p)))) < .004
         : outside(place(want), holder) < .004 && outside(place(need), body) < .004;
       // the middle first, then the middle one way only, and the roomiest spot last
+      if (ownSpot(p)) {       // the button stays where it was put, and the switch goes under it, as near its middle as the body allows
+        const B = [p.bx, p.by], far = Math.max(0, (p.btnW - 18.6) / 2), near = [[0, 0]]; for (let r = .5; r <= far * 1.42 + .01; r += .5) for (let k = 0; k < 16; k++) near.push([Math.cos(k * Math.PI / 8) * r, Math.sin(k * Math.PI / 8) * r]);
+        let found = false; for (const [x, y] of near) { p.x = rnd(B[0] + x); p.y = rnd(B[1] + y); if (found = suits()) break; } if (!found) [p.x, p.y] = B;
+        fits = found && outside(placeB(want), holder) < .004 && ok !== false; if (fits || !grow || p.size >= most) break; p.size = Math.min(160, Math.ceil(p.size * 1.05)); continue;
+      }
       at = roomiest(both); let fine = false;
       for (const [x, y] of p.mid ? [[0, 0], [0, at[1]]] : [[0, 0], [0, at[1]], [at[0], 0], [at[0], at[1]]]) { p.x = rnd(x); p.y = rnd(y); if (fine = suits()) break; }
       fits = fine && ok !== false; if (fits || !grow || p.size >= most) break;
@@ -436,7 +450,7 @@ export function makeEngine(M) {
     let best = p.cut;
     for (let c = 1; c >= .4; c -= .05) {
       const q = { ...p, cut: c }, { m, H } = orient(src, q), zr = cutOf(H, q), core = sunkCore(m, H, zr, q);
-      const at = core && roomiest(core), n = each(p, shaped(p) ? face(p) : sq(18.6)).rotate(p.angle); if (at && [[0, 0], [at[0], at[1]]].some(o => outside(n.translate(o), core) < .004)) { best = c; break; }
+      const at = core && roomiest(core), n = each(p, shaped(p) ? face(p) : sq(18.6)).rotate(p.angle); if (at && (ownSpot(p) ? [btnAt(p)] : [[0, 0], [at[0], at[1]]]).some(o => outside(n.translate(o), core) < .004)) { best = c; break; }
     }
     sweep([src.solid]); return Math.round(best * 200) / 200;
   }
@@ -470,13 +484,13 @@ export function makeEngine(M) {
       return skin.wrap(m, loop, H, tex);
     };
     const issues = [], parts = [], f = p.fit, say = (text, fix) => issues.push({ text, fix });
-    const at = m => m.rotate([0, 0, p.angle]).translate([p.x, p.y, 0]), at2 = c => c.rotate(p.angle).translate([p.x, p.y]);
+    const at = m => m.rotate([0, 0, p.angle]).translate([p.x, p.y, 0]), at2 = c => c.rotate(p.angle).translate([p.x, p.y]), atB = c => c.rotate(p.angle).translate(btnAt(p));
     let below, above = null, cut, H, art = [], topZ, tall = 0, seat, range, tooWide = null, shows = null, rimTop = 0, rimInfo = null;
     // A rim height of your own moves only the wall round the button. It is measured from the switch's usual level, so moving the switch leaves it alone.
     const ownRim = (usual, v, hi, top, floor) => { const lo = Math.ceil((v + SW.gap + 2) * 2) / 2, max = Math.max(lo, hi), h = p.rimH == null ? usual : Math.max(lo, Math.min(max, p.rimH)); rimTop = floor + h; rimInfo = { h, lo, hi: max, sticks: top - rimTop }; return h - v; };
     if (src.kind === 'flat') {
-      const fs = flatShape(src, p), { hull, tf, lost } = fs, outline = shaped(p) ? at2(each(p, face(p))) : fs.outline;
-      if (shaped(p) && sunk(p)) { const fits = w => outside(at2(each({ ...p, btnW: w }, face(p, w).offset(p.rim + p.slack, 'Round', 2, 32))), hull) < .006; if (!fits(p.btnW)) tooWide = fits; }
+      const fs = flatShape(src, p), { hull, tf, lost } = fs, outline = shaped(p) ? atB(each(p, face(p))) : fs.outline;
+      if (shaped(p) && sunk(p)) { const fits = w => outside(atB(each({ ...p, btnW: w }, face(p, w).offset(p.rim + p.slack, 'Round', 2, 32))), hull) < .006; if (!fits(p.btnW)) tooWide = fits; }
       let rimZ = cut;
       if (lost > .01) say('Some pieces of the picture don’t touch the main shape and were left off. More border or a bigger bridge joins them.', { margin: Math.min(8, p.margin + 1.5), bridge: Math.min(6, p.bridge + 1.5), refit: true });
       if (whole) {
@@ -502,7 +516,7 @@ export function makeEngine(M) {
       if (p.relief !== 'none') {
         const inset = c => p.edge > 0 ? c.offset(-p.edge, 'Round', 2, 24) : c;
         // with its own button shape, the picture runs across the body and the button alike
-        const tops = whole || p.style === 'keycap' ? [['body', inset(outline), topZ]] : shaped(p) ? spots(p).map((o, i) => ['button', inset(at2(face(p).translate(o))), topZ, i]) : [['button', inset(outline), topZ, 0]];
+        const tops = whole || p.style === 'keycap' ? [['body', inset(outline), topZ]] : shaped(p) ? spots(p).map((o, i) => ['button', inset(atB(face(p).translate(o))), topZ, i]) : [['button', inset(outline), topZ, 0]];
         if (shaped(p)) tops.push(['body', (sunk(p) ? inset(hull) : hull).subtract(outline.offset(p.slack + .3, 'Round', 2, 32)), rimZ]);
         for (const [host, inner, z, key] of tops) {
           let used = null;
@@ -534,16 +548,16 @@ export function makeEngine(M) {
         const zr = cut, core = sunkCore(o.m, H, zr, p, v); cut = seat = zr - SINK + v;
         if (H < bodyMin(p) + SINK || !core) { say('There isn’t enough room for the button to sit inside. Make it bigger.', { refit: true }); }
         let c = core || sq(1);
-        if (shaped(p) && core) { const fits = w => outside(at2(each({ ...p, btnW: w }, face(p, w))), core) < .006; c = at2(each(p, face(p))); if (!fits(p.btnW)) tooWide = fits; }
+        if (shaped(p) && core) { const fits = w => outside(atB(each({ ...p, btnW: w }, face(p, w))), core) < .006; c = atB(each(p, face(p))); if (!fits(p.btnW)) tooWide = fits; }
         above = o.m.intersect(ex(c, -1, H + 1)).translate([0, 0, p.proud - SW.gap]).trimByPlane([0, 0, 1], cut);
         const dm = dressModel(o.m, H); ownRim(SINK, v, SINK, H + p.proud, cut - v); below = (tex || rimTop < H - .05 ? dm.trimByPlane([0, 0, -1], -rimTop) : dm).subtract(ex(c.offset(p.slack, 'Round', 2, 32), cut, H + 1));
         tall = H + p.proud;
-      } else if (p.style === 'keycap') below = dressModel(o.m, H); else { [above, below] = dressModel(o.m, H).splitByPlane([0, 0, 1], cut); if (tex && (p.style === 'plunger' || shaped(p))) above = o.m.trimByPlane([0, 0, 1], cut); if (shaped(p)) above = above.intersect(ex(at2(each(p, face(p))), cut - 1, H + 1)); }
+      } else if (p.style === 'keycap') below = dressModel(o.m, H); else { [above, below] = dressModel(o.m, H).splitByPlane([0, 0, 1], cut); if (tex && (p.style === 'plunger' || shaped(p))) above = o.m.trimByPlane([0, 0, 1], cut); if (shaped(p)) above = above.intersect(ex(atB(each(p, face(p))), cut - 1, H + 1)); }
       topZ = H;
     }
     if (tooWide) {
       let w = p.btnW; while (w > minWidth(p.btnShape) && !tooWide(w)) w -= .5;
-      const ok = tooWide(w); say('The button is too wide for the body.', ok ? { btnW: Math.max(w, minWidth(p.btnShape)) } : { refit: true });
+      const ok = tooWide(w); say(ownSpot(p) ? 'The button is too wide to sit there.' : 'The button is too wide for the body.', ok ? { btnW: Math.max(w, minWidth(p.btnShape)) } : { refit: true });
     }
     const big = H + 60;
 
@@ -687,7 +701,7 @@ export function makeEngine(M) {
     parts.unshift({ id: 'body', name: 'Body', group: 'body', color: 'body', solid: below, print: 0 });
     if (above) {
       const all = spots(p), z = p.style === 'split' ? Math.min(cut, seat) : cut, one = { group: 'button', color: 'button', print: z };
-      if (shaped(p) && all.length > 1) parts.splice(1, 0, ...all.map((o, i) => ({ ...one, id: 'button' + (i || ''), name: 'Button ' + (i + 1), key: i, solid: above.intersect(ex(at2(face(p).offset(p.tex && p.tex !== 'none' ? p.texDepth + .2 : .1, 'Round', 2, 32).translate(o)), -5, big)) })));
+      if (shaped(p) && all.length > 1) parts.splice(1, 0, ...all.map((o, i) => ({ ...one, id: 'button' + (i || ''), name: 'Button ' + (i + 1), key: i, solid: above.intersect(ex(atB(face(p).offset(p.tex && p.tex !== 'none' ? p.texDepth + .2 : .1, 'Round', 2, 32).translate(o)), -5, big)) })));
       else parts.splice(1, 0, { ...one, id: 'button', name: 'Button', solid: above });
     }
     parts.push(...artParts);
@@ -695,6 +709,7 @@ export function makeEngine(M) {
     const loose = below.decompose().filter(x => x.volume() > 1).length;
     if (loose > 1 && !issues.length) say('The body has come apart into separate pieces. Make it bigger or add border.', { refit: true });
 
+    if (ownSpot(p)) for (const i of issues) if (/button is too|switch pokes/.test(i.text) && i.fix?.refit) i.fix = { bx: null, by: null };      // moved too far: let it go back to a spot that works
     const out = parts.filter(x => !x.solid.isEmpty()).map(({ solid, ...r }) => {
       const g = solid.getMesh(), n = g.numProp, vp = n === 3 ? new Float32Array(g.vertProperties) : Float32Array.from({ length: g.vertProperties.length / n * 3 }, (_, i) => g.vertProperties[((i / 3) | 0) * n + i % 3]);
       return { ...r, pos: vp, idx: new Uint32Array(g.triVerts), volume: solid.volume() };
@@ -706,7 +721,7 @@ export function makeEngine(M) {
   }
 
   return {
-    build, fit, rimHeight, extents,
+    build, fit, rimHeight, extents, middle,
     fromMesh(pos, detail) { const r = meshToSolid(pos, detail); sweep([r.solid]); return { kind: 'solid', ...r }; },
     fromDemo(n) { const s = demo(n); s.volume(); sweep([s]); return { kind: 'solid', solid: s, repaired: false }; },
     drop(src) { try { src?.solid?.delete(); } catch { } }
