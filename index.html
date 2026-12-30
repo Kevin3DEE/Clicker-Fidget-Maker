@@ -12,7 +12,7 @@ html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:1
 button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer}h1,h2,h3{margin:0;line-height:1.1;letter-spacing:-.015em}
 :focus-visible{outline:3px solid var(--key);outline-offset:2px}
 svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-main{display:grid;grid-template-columns:96px 348px minmax(0,1fr);height:100%}
+main{display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:96px 348px minmax(0,1fr);height:100%}
 /* every button is a keycap: a face on a darker edge that goes down when pressed */
 .b{min-height:44px;padding:8px 14px;border:0;border-radius:12px;background:var(--field);box-shadow:0 3px 0 var(--edge);font-weight:500;transition:transform .07s,box-shadow .07s}
 .b:hover:not(:disabled){filter:brightness(1.04)}.b:active:not(:disabled),.b[aria-pressed=true]{transform:translateY(3px);box-shadow:0 0 0 var(--edge)}.b[aria-pressed=true]{background:var(--ink);color:var(--bg)}.b:disabled{opacity:.4;cursor:default}
@@ -30,6 +30,7 @@ main{display:grid;grid-template-columns:96px 348px minmax(0,1fr);height:100%}
 </style>
 <nav id="rail" role="tablist" aria-label="Categories"></nav>
 <style>
+#side{display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}#by{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 16px;padding:3px 22px;font-size:14px;font-weight:600;background:var(--field);border-top:2px solid var(--line);color:var(--key)}#by a{color:inherit;padding:10px 0;text-decoration:none;white-space:nowrap}#by a:hover{text-decoration:underline;text-underline-offset:4px}
 #panel{overflow-y:auto;padding:24px 22px 28px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 h2{font-size:32px;font-weight:800}#lead{margin:6px 0 20px;color:var(--soft);font-size:15px;line-height:1.4}
 #panel section{padding:0 0 22px;margin-bottom:22px;border-bottom:2px solid var(--line)}#ctl section:last-child,#save section:last-child{border:0;margin-bottom:0}
@@ -66,13 +67,14 @@ ol{margin:0;padding:0;list-style:none;counter-reset:n;font-size:15px}li{counter-
 #next{display:flex;align-items:center;justify-content:center;gap:8px;width:100%}#next svg{width:18px;height:18px}
 @media(max-width:699px){#panel{padding:18px 16px 26px}h2{font-size:26px}}
 </style>
-<aside id="panel" role="tabpanel" aria-label="Settings"><h2 id="ttl">Start</h2><p id="lead"></p>
+<div id="side"><aside id="panel" role="tabpanel" aria-label="Settings"><h2 id="ttl">Start</h2><p id="lead"></p>
 <div id="start"><section><input type="file" id="file" accept="image/*,.svg,.stl,.obj,.3mf,.glb,.ply"><label id="pick" for="file"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.500 8.500L12 4l4.500 4.500M4 15v5h16v-5"/></svg><span>Use my own file<span>PNG, JPG, WebP, SVG, STL, OBJ, 3MF, GLB or PLY. Drop or paste works too.</span></span></label><p id="now" role="status"></p></section>
 <section><h3>Or try one of these</h3><div id="starters"></div></section><button class="b" id="reset" style="width:100%;margin-bottom:12px">Reset all settings</button></div>
 <div id="ctl"></div>
 <div id="save"><button class="b go" id="x3mf">Save 3MF, colours kept</button><p id="msg" role="status"></p><div class="row"><button class="b" id="xstl">STL files (zip)</button><button class="b" id="xfit">Small fit test</button></div>
 <section style="margin-top:22px"><h3>This print</h3><dl id="facts"></dl></section><section><h3>Put it together</h3><ol id="steps"></ol></section></div>
 <button class="b" id="next"><span id="nextname">Next</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></aside>
+<footer id="by"><a href="https://kevin3dee.github.io/" target="_blank" rel="noopener">More makers by Kevin3DEE</a><a href="https://makerworld.com/en/@kevin3dee" target="_blank" rel="noopener">MakerWorld</a></footer></div>
 <style>
 #stage{position:relative;background:var(--stage);overflow:hidden}#desk{position:absolute;inset:0;width:100%;height:100%}#desk .f{fill:var(--cap)}#desk .e{fill:var(--capedge)}#desk .g{fill:var(--stage)}
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:grab}#cv:active{cursor:grabbing}#cv.hot{cursor:pointer}#cv.grab.hot{cursor:move}#ctl .c>.b{width:100%}.c:has(>.b)+.c:has(>.b){margin-top:12px}
